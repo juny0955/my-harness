@@ -87,6 +87,19 @@ class HookTests(unittest.TestCase):
                   "python3 -m unittest", "git stash list", "git diff | head"]:
             self.assertFalse(self.denied("Bash", {"command": c}), c)
 
+    def test_learn_allows_writes_outside_project(self):
+        # Wiki 기록 등 프로젝트 밖 쓰기는 허용, 섞이거나 판단 불가하면 차단
+        self.prompt("/learn")
+        out = str(Path(self.tmp.name) / "vault")
+        inside = str(self.proj / "a.md")
+        for c in [f"cat > {out}/draft.md <<'EOF'\nx\nEOF", f"mkdir -p {out}/raw/2026-11-29",
+                  f"echo x | tee {out}/a.md", f"cp {out}/a.md {out}/b.md",
+                  f"python3 {out}/wiki.py stage notes/a.md {out}/draft.md"]:
+            self.assertFalse(self.denied("Bash", {"command": c}), c)
+        for c in [f"echo x > {inside}", f"cp {out}/a.md {inside}", f"mkdir {out}/x newdir",
+                  "echo x > $UNSET_HARNESS_VAR/a", f"rm {inside}"]:
+            self.assertTrue(self.denied("Bash", {"command": c}), c)
+
     def test_other_modes_unrestricted(self):
         for m in ("/collab", "/normal"):
             self.prompt(m)

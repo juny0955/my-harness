@@ -129,11 +129,30 @@ _REDIRECT = re.compile(r"(?<![0-9&<>])>>?(?!&)\s*(?P<target>[^\s;|&]+)")
 _SEPARATORS = re.compile(r"\|\||&&|;|\||\n")
 
 
-def bash_mutation(command: str) -> str | None:
-    """프로젝트를 수정할 것으로 보이는 명령이면 사유 문자열, 아니면 None."""
+def _outside(path: str, root: str | None) -> bool:
+    """경로가 확실히 프로젝트 밖이면 True. 판단 불가(변수 미해석 등)는 False."""
+    if root is None:
+        return False
+    path = os.path.expandvars(path)
+    if "$" in path or "`" in path:
+        return False
+    return not _inside(path, root)
+
+
+def _all_outside(paths: list[str], root: str | None) -> bool:
+    return bool(paths) and all(_outside(p, root) for p in paths)
+
+
+def bash_mutation(command: str, root: str | None = None) -> str | None:
+    """프로젝트를 수정할 것으로 보이는 명령이면 사유 문자열, 아니면 None.
+
+    root가 주어지면 대상 경로가 모두 프로젝트 밖인 쓰기(Wiki·메모리·임시 폴더 등)는 허용한다.
+    """
     for m in _REDIRECT.finditer(command):
         t = m.group("target").strip("'\"")
-        if t not in ("/dev/null", "/dev/stderr", "/dev/stdout") and not t.startswith(("&", "(")):
+        if t in ("/dev/null", "/dev/stderr", "/dev/stdout") or t.startswith(("&", "(")):
+            continue
+        if not _outside(t, root):
             return f"리다이렉션으로 파일 쓰기 ({t})"
     for seg in _SEPARATORS.split(command):
         try:
@@ -149,9 +168,10 @@ def bash_mutation(command: str) -> str | None:
         if not words:
             continue
         cmd = os.path.basename(words[0])
-        if cmd in _MUTATING_CMD:
+        operands = [w for w in words[1:] if not w.startswith("-")]
+        if cmd in _MUTATING_CMD and not _all_outside(operands, root):
             return f"파일 변경 명령 ({cmd})"
-        if cmd == "tee":
+        if cmd == "tee" and not _all_outside(operands, root):
             return "tee로 파일 쓰기"
         if cmd == "sed" and any(w == "-i" or w.startswith("-i") or w == "--in-place" for w in words[1:]):
             return "sed -i 로 파일 수정"
@@ -175,7 +195,7 @@ def learn_denial(tool_name: str, tool_input: dict, cwd: str, project_dir: str | 
             return None  # 프로젝트 밖(메모리, 임시 폴더 등)은 허용
         return f"Learn 모드에서는 프로젝트 파일을 수정할 수 없다 ({tool_name}: {path or '?'})"
     if tool_name == "Bash":
-        why = bash_mutation(tool_input.get("command", ""))
+        why = bash_mutation(tool_input.get("command", ""), root)
         if why:
             return f"Learn 모드에서는 프로젝트를 수정하는 명령을 실행할 수 없다: {why}"
     return None
