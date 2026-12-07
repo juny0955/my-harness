@@ -80,11 +80,13 @@ class HookTests(unittest.TestCase):
 
     def test_learn_bash_policy(self):
         self.prompt("/learn")
-        for c in ["echo hi > a.txt", "sed -i s/a/b/ f", "rm -rf x", "git commit -m x", "ls && touch f",
-                  "cat a | tee out", "git stash", "rtk bypass rm x"]:
+        for c in ["echo hi > a.txt", "sed -i s/a/b/ f", "rm -rf x", "git reset --hard", "ls && touch f",
+                  "cat a | tee out", "git stash", "rtk bypass rm x", "git checkout main", "git switch main", "git pull"]:
             self.assertTrue(self.denied("Bash", {"command": c}), c)
         for c in ["ls -la", "git status", "git log --oneline", "grep -r x . 2>&1", "pytest > /dev/null",
-                  "python3 -m unittest", "git stash list", "git diff | head"]:
+                  "python3 -m unittest", "git stash list", "git diff | head",
+                  "git add -A", "git commit -m x", "git push -u origin HEAD", "git switch -c feat/x",
+                  "git checkout -b feat/y origin/main", "gh pr create --title t --body b"]:
             self.assertFalse(self.denied("Bash", {"command": c}), c)
 
     def test_learn_allows_writes_outside_project(self):
