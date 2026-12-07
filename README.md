@@ -79,7 +79,7 @@ tests/test_harness.py              unittest
 
 - **프롬프트 제한 ≠ 도구 제한.** Learn의 "코드 주지 않기"는 지침일 뿐 모델이 어길 수 있다. 실제로 차단되는 것은 파일 수정 도구와 일부 Bash뿐이다. Collab의 "요청 시에만 구현"도 지침 수준이다.
 - **Bash 차단은 best-effort 휴리스틱**이며 샌드박스가 아니다.
-  - 막는 것: `>` 리다이렉션, `rm/mv/cp/touch/mkdir`, `sed -i`, `tee`, 변경성 `git` 하위 명령 등. 대상이 모두 프로젝트 밖이면 허용한다.
+  - 막는 것: `>` 리다이렉션, `rm/mv/cp/touch/mkdir`, `sed -i`, `tee`, 변경성 `git` 하위 명령(`checkout/switch/reset/restore/merge/rebase/pull/clean/stash` 등) 등. `git add/commit/push`와 새 브랜치 생성(`switch -c`, `checkout -b`), `gh pr ...` 는 작업 트리를 바꾸지 않으므로 허용한다. 대상이 모두 프로젝트 밖이면 허용한다.
   - 못 막는 것: `python -c`, `make`, `npm install`, 스크립트 내부 쓰기 등.
 - Learn은 프로젝트 **디렉터리 밖** 파일(Wiki, 메모리, 임시 폴더 등) 수정은 허용한다. 기준은 훅 입력의 `cwd` 다. Bash도 리다이렉션·`mkdir`/`cp`/`tee` 등의 대상이 **모두** 프로젝트 밖 절대경로면 허용한다(상대경로, 미해석 변수, 프로젝트 안 대상이 하나라도 있으면 차단). heredoc 본문의 `>` 는 오탐될 수 있으므로 초안은 Write 도구로 쓰는 편이 안전하다.
 - `/learn` 등은 훅이 가로채므로 훅이 없으면 skill 본문이 안내만 출력한다. `/mode` 응답은 `reason` 으로 표시되며, 표시 방식은 Claude Code 버전에 따라 다를 수 있다.

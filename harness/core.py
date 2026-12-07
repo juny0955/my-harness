@@ -121,10 +121,12 @@ def _inside(path: str, root: str) -> bool:
 _MUTATING_CMD = {
     "rm", "rmdir", "mv", "cp", "touch", "mkdir", "ln", "chmod", "chown", "truncate", "dd", "install", "patch",
 }
+# add/commit/push는 작업 트리 파일을 바꾸지 않으므로 Learn에서도 허용한다(커밋·PR 가능).
 _GIT_MUTATING = {
-    "add", "commit", "checkout", "switch", "restore", "reset", "revert", "merge", "rebase", "cherry-pick",
-    "apply", "am", "clean", "rm", "mv", "pull", "push",
+    "checkout", "switch", "restore", "reset", "revert", "merge", "rebase", "cherry-pick",
+    "apply", "am", "clean", "rm", "mv", "pull",
 }
+_GIT_NEW_BRANCH = {"-b", "-B", "-c", "-C", "--create", "--force-create"}  # 새 브랜치 생성은 파일을 바꾸지 않는다
 _REDIRECT = re.compile(r"(?<![0-9&<>])>>?(?!&)\s*(?P<target>[^\s;|&]+)")
 _SEPARATORS = re.compile(r"\|\||&&|;|\||\n")
 
@@ -179,6 +181,8 @@ def bash_mutation(command: str, root: str | None = None) -> str | None:
             return "perl -i 로 파일 수정"
         if cmd == "git" and len(words) > 1:
             sub = next((w for w in words[1:] if not w.startswith("-")), "")
+            if sub in ("checkout", "switch") and any(w in _GIT_NEW_BRANCH for w in words[2:]):
+                continue
             if sub in _GIT_MUTATING:
                 return f"git {sub}"
             if sub == "stash" and not any(w in ("list", "show") for w in words[2:]):
